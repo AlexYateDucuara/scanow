@@ -16,9 +16,10 @@ if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; t
 fi
 
 WORKERS="${GUNICORN_WORKERS:-3}"
-echo "==> Iniciando Gunicorn con $WORKERS workers en 0.0.0.0:8000"
+PORT="${PORT:-8000}"
+echo "==> Iniciando Gunicorn con $WORKERS workers en 0.0.0.0:$PORT"
 exec gunicorn scanow.wsgi:application \
-    --bind 0.0.0.0:8000 \
+    --bind "0.0.0.0:$PORT" \
     --workers "$WORKERS" \
     --timeout 120 \
     --access-logfile - \
