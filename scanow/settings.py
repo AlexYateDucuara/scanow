@@ -52,6 +52,12 @@ if DEBUG and not ALLOWED_HOSTS:
 # Ej: CSRF_TRUSTED_ORIGINS=https://midominio.com,https://www.midominio.com
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS')
 
+# Render: detecta solo el hostname público del servicio (no hace falta saberlo de antemano).
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
+
 
 # ─── Aplicaciones ───────────────────────────────────────────────────────────────
 

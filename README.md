@@ -22,6 +22,21 @@ Esto implica:
 
 - Docker y Docker Compose.
 
+## Despliegue gratis en Render (sin servidor)
+
+El repo incluye [`render.yaml`](render.yaml) (Blueprint): Render crea el servicio web
+(desde el Dockerfile) **y** una base PostgreSQL gratis, ya conectados.
+
+1. Subí el repo a GitHub.
+2. En [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint** → conectá este repo.
+3. Render detecta `render.yaml`. Te pedirá la contraseña del admin (`DJANGO_SUPERUSER_PASSWORD`).
+4. **Apply**. Al terminar, tu app queda en `https://scanow.onrender.com` (HTTPS automático).
+   - `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` se autoconfiguran con el hostname de Render.
+
+Notas del plan gratis: el servicio **se duerme tras 15 min** sin tráfico (el primer
+acceso luego tarda ~1 min) y la **base gratis caduca a los ~30 días**. El escaneo solo
+verá la red de Render (no tu LAN) — es una vitrina de la app.
+
 ## Despliegue rápido en un servidor (Ubuntu/Debian)
 
 En el servidor, tras clonar el repo:
