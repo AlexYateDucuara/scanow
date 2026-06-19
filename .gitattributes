@@ -1,0 +1,7 @@
+# Normalización de finales de línea.
+* text=auto
+
+# Scripts de shell SIEMPRE con LF (CRLF los rompe en Linux).
+*.sh   text eol=lf
+entrypoint.sh text eol=lf
+deploy.sh     text eol=lf
