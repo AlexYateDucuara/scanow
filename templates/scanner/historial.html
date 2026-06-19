@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Historial — ScanOW{% endblock %}
+
+{% block content %}
+<style>
+    .table-wrap { overflow-x: auto; }
+    .ip-cell { font-family: monospace; color: #38bdf8; }
+    .empty-state { text-align:center; padding:3rem 1rem; color:#475569; }
+    .empty-state .icon { font-size:3rem; margin-bottom:1rem; }
+</style>
+
+<div class="page-header">
+    <div>
+        <div class="page-title">Historial de Escaneos</div>
+        <div class="page-subtitle">Todos los escaneos realizados</div>
+    </div>
+    <a href="{% url 'dashboard' %}" class="btn btn-primary">+ Nuevo Escaneo</a>
+</div>
+
+<div class="card">
+    {% if scans %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rango</th>
+                        <th>Fecha</th>
+                        <th>Estado</th>
+                        <th>Total</th>
+                        <th>Online</th>
+                        <th>Offline</th>
+                        <th>Disponibilidad</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in scans %}
+                    <tr>
+                        <td class="ip-cell">{{ s.ip_range }}</td>
+                        <td style="color:#94a3b8; font-size:0.85rem;">{{ s.created_at|date:"d/m/Y H:i" }}</td>
+                        <td><span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span></td>
+                        <td>{{ s.total_hosts }}</td>
+                        <td style="color:#4ade80;">{{ s.online_hosts }}</td>
+                        <td style="color:#f87171;">{{ s.offline_hosts }}</td>
+                        <td>
+                            {% if s.total_hosts > 0 %}
+                                <div style="display:flex; align-items:center; gap:0.5rem;">
+                                    <div style="flex:1; background:#0f172a; border-radius:999px; height:6px; min-width:60px;">
+                                        <div style="height:100%; border-radius:999px; background:#22c55e; width:{% widthratio s.online_hosts s.total_hosts 100 %}%;"></div>
+                                    </div>
+                                    <span style="font-size:0.8rem; color:#64748b;">{% widthratio s.online_hosts s.total_hosts 100 %}%</span>
+                                </div>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if s.status == 'completed' %}
+                                <a href="{% url 'scan_detail' s.pk %}" class="btn btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.8rem;">Detalle</a>
+                            {% elif s.status == 'running' or s.status == 'pending' %}
+                                <a href="{% url 'scan_status' s.pk %}" class="btn btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.8rem;">Ver</a>
+                            {% else %}
+                                <a href="{% url 'scan_delete' s.pk %}" class="btn btn-danger" style="padding:0.3rem 0.7rem; font-size:0.8rem;">&#128465;</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <div class="icon">&#128203;</div>
+            <p>No hay escaneos en el historial.<br>
+            <a href="{% url 'dashboard' %}" style="color:#38bdf8;">Realiza tu primer escaneo</a></p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

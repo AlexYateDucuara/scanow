@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — ScanOW{% endblock %}
+
+{% block content %}
+<style>
+    .scan-form {
+        display: flex;
+        gap: 0.75rem;
+        align-items: flex-end;
+    }
+
+    .scan-form .form-group { flex: 1; margin-bottom: 0; }
+
+    .examples {
+        margin-top: 0.6rem;
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .example-chip {
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        padding: 0.25rem 0.6rem;
+        font-size: 0.75rem;
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.2s;
+        font-family: monospace;
+    }
+
+    .example-chip:hover { border-color: #0ea5e9; color: #38bdf8; }
+
+    .recent-table-wrap { overflow-x: auto; }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: #475569;
+    }
+
+    .empty-state .icon { font-size: 3rem; margin-bottom: 1rem; }
+    .empty-state p { font-size: 0.95rem; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+
+<div class="page-header">
+    <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">Escanea rangos de IPs para verificar disponibilidad</div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:1.5rem;">
+    <!-- SCAN FORM -->
+    <div class="card">
+        <div class="card-title">&#128269; Nuevo Escaneo</div>
+
+        <form method="post" action="{% url 'scan' %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="ip_range">Rango de IPs</label>
+                <div class="scan-form">
+                    <div class="form-group" style="flex:1; margin:0;">
+                        <input type="text" name="ip_range" id="ip_range"
+                               placeholder="192.168.1.0/24"
+                               autocomplete="off" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        &#9654; Escanear
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <div class="examples">
+            <span style="font-size:0.75rem; color:#475569; align-self:center;">Ejemplos:</span>
+            <span class="example-chip" onclick="setRange('172.16.110.*')">172.16.110.*</span>
+            <span class="example-chip" onclick="setRange('172.16.110.0/24')">172.16.110.0/24</span>
+            <span class="example-chip" onclick="setRange('172.16.110.1-50')">172.16.110.1-50</span>
+            <span class="example-chip" onclick="setRange('172.16.110.1')">172.16.110.1</span>
+        </div>
+
+        <div style="margin-top:1.2rem; padding:1rem; background:#0f172a; border-radius:8px; font-size:0.82rem; color:#64748b; line-height:1.7;">
+            <strong style="color:#94a3b8;">Formatos aceptados:</strong><br>
+            <code style="color:#38bdf8;">172.16.110.0/24</code> — CIDR (subred completa)<br>
+            <code style="color:#38bdf8;">172.16.110.1-50</code> — rango por último octeto<br>
+            <code style="color:#38bdf8;">172.16.110.1-172.16.110.100</code> — rango completo<br>
+            <code style="color:#38bdf8;">172.16.110.*</code> — comodín (1–254)<br>
+            <code style="color:#38bdf8;">172.16.110.5</code> — IP individual<br>
+            <span style="color:#ef4444;">Máx. 1024 hosts por escaneo.</span>
+        </div>
+    </div>
+
+    <!-- RECENT SCANS -->
+    <div class="card">
+        <div class="card-title" style="justify-content:space-between;">
+            <span>&#128203; Escaneos Recientes</span>
+            <a href="{% url 'historial' %}" class="btn btn-ghost" style="padding:0.3rem 0.7rem; font-size:0.8rem;">Ver todos</a>
+        </div>
+
+        {% if recent_scans %}
+            <div class="recent-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rango</th>
+                            <th>Estado</th>
+                            <th>Online</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in recent_scans %}
+                        <tr>
+                            <td style="font-family:monospace; color:#38bdf8;">{{ s.ip_range }}</td>
+                            <td>
+                                <span class="badge badge-{{ s.status }}">{{ s.get_status_display }}</span>
+                            </td>
+                            <td style="color:#4ade80;">{{ s.online_hosts }}/{{ s.total_hosts }}</td>
+                            <td>
+                                {% if s.status == 'running' or s.status == 'pending' %}
+                                    <a href="{% url 'scan_status' s.pk %}" class="btn btn-ghost" style="padding:0.25rem 0.6rem; font-size:0.78rem;">Ver</a>
+                                {% elif s.status == 'completed' %}
+                                    <a href="{% url 'scan_detail' s.pk %}" class="btn btn-ghost" style="padding:0.25rem 0.6rem; font-size:0.78rem;">Detalle</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="icon">&#128268;</div>
+                <p>Sin escaneos aún.<br>Ingresa un rango y presiona <strong>Escanear</strong>.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function setRange(val) {
+    document.getElementById('ip_range').value = val;
+    document.getElementById('ip_range').focus();
+}
+</script>
+{% endblock %}

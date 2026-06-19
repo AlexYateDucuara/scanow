@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Detalle — ScanOW{% endblock %}
+
+{% block content %}
+<style>
+    .filter-tabs { display:flex; gap:0.5rem; margin-bottom:1rem; }
+    .filter-tab {
+        padding:0.4rem 1rem; border-radius:8px; border:1px solid #334155;
+        background:transparent; color:#64748b; cursor:pointer; font-size:0.85rem; transition:all 0.2s;
+    }
+    .filter-tab.active { background:#0ea5e9; border-color:#0ea5e9; color:#fff; }
+    .filter-tab:hover:not(.active) { border-color:#64748b; color:#e2e8f0; }
+    .results-table-wrap { overflow-x:auto; max-height:600px; overflow-y:auto; }
+    .ip-cell { font-family:monospace; color:#38bdf8; }
+    .hostname-cell { color:#94a3b8; font-size:0.85rem; }
+    .rt-cell { font-family:monospace; font-size:0.85rem; color:#64748b; }
+    .search-input {
+        width:100%; background:#0f172a; border:1px solid #334155; border-radius:8px;
+        padding:0.5rem 1rem; color:#e2e8f0; font-size:0.9rem; outline:none; margin-bottom:0.75rem;
+    }
+    .search-input:focus { border-color:#0ea5e9; }
+    .meta-row { display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+    .meta-item { font-size:0.85rem; color:#64748b; }
+    .meta-item strong { color:#94a3b8; }
+</style>
+
+<div class="page-header">
+    <div>
+        <div class="page-title">Detalle del Escaneo</div>
+        <div class="page-subtitle" style="font-family:monospace; color:#38bdf8;">{{ session.ip_range }}</div>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="{% url 'historial' %}" class="btn btn-ghost">&#8592; Historial</a>
+        <a href="{% url 'scan_delete' session.pk %}" class="btn btn-danger" style="padding:0.5rem 1rem; font-size:0.85rem;">
+            &#128465; Eliminar
+        </a>
+    </div>
+</div>
+
+<!-- META -->
+<div class="meta-row">
+    <div class="meta-item"><strong>Fecha:</strong> {{ session.created_at|date:"d/m/Y H:i" }}</div>
+    <div class="meta-item"><strong>Estado:</strong> <span class="badge badge-{{ session.status }}">{{ session.get_status_display }}</span></div>
+    <div class="meta-item"><strong>Duración:</strong>
+        {% if session.completed_at %}
+            {{ session.created_at|timesince:session.completed_at }}
+        {% else %}—{% endif %}
+    </div>
+</div>
+
+<!-- STATS -->
+<div class="stats-grid" style="margin-bottom:1.5rem;">
+    <div class="stat-card stat-total">
+        <div class="stat-value">{{ session.total_hosts }}</div>
+        <div class="stat-label">Total hosts</div>
+    </div>
+    <div class="stat-card stat-online">
+        <div class="stat-value">{{ session.online_hosts }}</div>
+        <div class="stat-label">Online</div>
+    </div>
+    <div class="stat-card stat-offline">
+        <div class="stat-value">{{ session.offline_hosts }}</div>
+        <div class="stat-label">Offline</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value" style="color:#a78bfa;">
+            {% if session.total_hosts > 0 %}
+                {{ session.online_hosts|floatformat:0 }}%
+            {% else %}0%{% endif %}
+        </div>
+        <div class="stat-label">Disponibilidad</div>
+    </div>
+</div>
+
+<!-- RESULTS TABLE -->
+<div class="card">
+    <div class="card-title">&#128202; Hosts</div>
+
+    <div class="filter-tabs">
+        <button class="filter-tab active" onclick="filterTable('all', this)">
+            Todos ({{ session.total_hosts }})
+        </button>
+        <button class="filter-tab" onclick="filterTable('online', this)">
+            Online ({{ session.online_hosts }})
+        </button>
+        <button class="filter-tab" onclick="filterTable('offline', this)">
+            Offline ({{ session.offline_hosts }})
+        </button>
+    </div>
+
+    <input type="text" class="search-input" id="search-box" placeholder="Buscar IP o hostname..." oninput="applyFilters()">
+
+    <div class="results-table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>IP</th>
+                    <th>Hostname</th>
+                    <th>Estado</th>
+                    <th>Tiempo de respuesta</th>
+                </tr>
+            </thead>
+            <tbody id="results-body">
+                {% for r in online_results %}
+                <tr data-status="online">
+                    <td class="ip-cell">{{ r.ip_address }}</td>
+                    <td class="hostname-cell">{{ r.hostname|default:"—" }}</td>
+                    <td><span class="badge badge-online">Online</span></td>
+                    <td class="rt-cell">{% if r.response_time %}{{ r.response_time }} ms{% else %}—{% endif %}</td>
+                </tr>
+                {% endfor %}
+                {% for r in offline_results %}
+                <tr data-status="offline">
+                    <td class="ip-cell">{{ r.ip_address }}</td>
+                    <td class="hostname-cell">—</td>
+                    <td><span class="badge badge-offline">Offline</span></td>
+                    <td class="rt-cell">—</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let currentFilter = 'all';
+
+function filterTable(f, btn) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+}
+
+function applyFilters() {
+    const search = document.getElementById('search-box').value.toLowerCase();
+    document.querySelectorAll('#results-body tr').forEach(row => {
+        const status = row.dataset.status;
+        const text = row.textContent.toLowerCase();
+        const matchFilter = currentFilter === 'all' || status === currentFilter;
+        const matchSearch = !search || text.includes(search);
+        row.style.display = matchFilter && matchSearch ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

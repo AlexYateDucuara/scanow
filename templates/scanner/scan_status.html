@@ -1,0 +1,246 @@
+{% extends 'base.html' %}
+{% block title %}Escaneando — ScanOW{% endblock %}
+
+{% block content %}
+<style>
+    .progress-bar-wrap {
+        background: #0f172a;
+        border-radius: 999px;
+        height: 8px;
+        overflow: hidden;
+        margin: 1rem 0;
+    }
+
+    .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+        border-radius: 999px;
+        transition: width 0.5s ease;
+        width: 0%;
+    }
+
+    .progress-bar.indeterminate {
+        width: 40%;
+        animation: slide 1.2s infinite ease-in-out;
+    }
+
+    @keyframes slide {
+        0%   { transform: translateX(-100%); }
+        100% { transform: translateX(350%); }
+    }
+
+    .status-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .spinner {
+        width: 32px;
+        height: 32px;
+        border: 3px solid #334155;
+        border-top-color: #38bdf8;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .done-icon { font-size: 2rem; }
+
+    #results-section { display: none; }
+
+    .filter-tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .filter-tab {
+        padding: 0.4rem 1rem;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        font-size: 0.85rem;
+        transition: all 0.2s;
+    }
+
+    .filter-tab.active { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+    .filter-tab:hover:not(.active) { border-color: #64748b; color: #e2e8f0; }
+
+    .results-table-wrap { overflow-x: auto; max-height: 500px; overflow-y: auto; }
+
+    .ip-cell { font-family: monospace; color: #38bdf8; }
+
+    .hostname-cell { color: #94a3b8; font-size: 0.85rem; }
+
+    .rt-cell { font-family: monospace; font-size: 0.85rem; color: #64748b; }
+
+    .search-input {
+        width: 100%;
+        background: #0f172a;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        padding: 0.5rem 1rem;
+        color: #e2e8f0;
+        font-size: 0.9rem;
+        outline: none;
+        margin-bottom: 0.75rem;
+    }
+
+    .search-input:focus { border-color: #0ea5e9; }
+</style>
+
+<div class="page-header">
+    <div>
+        <div class="page-title">Escaneo en Progreso</div>
+        <div class="page-subtitle" style="font-family:monospace; color:#38bdf8;">{{ session.ip_range }}</div>
+    </div>
+    <a href="{% url 'dashboard' %}" class="btn btn-ghost">&#8592; Volver</a>
+</div>
+
+<!-- STATUS CARD -->
+<div class="card" style="margin-bottom:1.5rem;">
+    <div class="status-header">
+        <div id="status-icon" class="spinner"></div>
+        <div>
+            <div id="status-text" style="font-size:1.1rem; font-weight:600; color:#f1f5f9;">Iniciando escaneo...</div>
+            <div id="status-sub" style="font-size:0.85rem; color:#64748b; margin-top:0.2rem;">Preparando hosts</div>
+        </div>
+    </div>
+
+    <div class="progress-bar-wrap">
+        <div id="progress-bar" class="progress-bar indeterminate"></div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card stat-total">
+            <div class="stat-value" id="stat-total">—</div>
+            <div class="stat-label">Total hosts</div>
+        </div>
+        <div class="stat-card stat-online">
+            <div class="stat-value" id="stat-online">—</div>
+            <div class="stat-label">Online</div>
+        </div>
+        <div class="stat-card stat-offline">
+            <div class="stat-value" id="stat-offline">—</div>
+            <div class="stat-label">Offline</div>
+        </div>
+    </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results-section" class="card">
+    <div class="card-title" style="justify-content:space-between;">
+        <span>&#128202; Resultados</span>
+        <a id="detail-link" href="{% url 'scan_detail' session.pk %}" class="btn btn-primary" style="padding:0.4rem 0.9rem; font-size:0.85rem;">
+            Ver detalle completo
+        </a>
+    </div>
+
+    <div class="filter-tabs">
+        <button class="filter-tab active" onclick="filterResults('all', this)">Todos</button>
+        <button class="filter-tab" onclick="filterResults('online', this)">Online</button>
+        <button class="filter-tab" onclick="filterResults('offline', this)">Offline</button>
+    </div>
+
+    <input type="text" class="search-input" id="search-box" placeholder="Buscar IP o hostname..." oninput="renderTable()">
+
+    <div class="results-table-wrap">
+        <table id="results-table">
+            <thead>
+                <tr>
+                    <th>IP</th>
+                    <th>Hostname</th>
+                    <th>Estado</th>
+                    <th>Respuesta</th>
+                </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const SCAN_ID = {{ session.pk }};
+let allResults = [];
+let currentFilter = 'all';
+
+function poll() {
+    fetch(`/scan/status/${SCAN_ID}/`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        document.getElementById('stat-total').textContent = data.total || '—';
+        document.getElementById('stat-online').textContent = data.online ?? '—';
+        document.getElementById('stat-offline').textContent = data.offline ?? '—';
+
+        if (data.status === 'running' || data.status === 'pending') {
+            document.getElementById('status-text').textContent =
+                data.status === 'running' ? 'Escaneando hosts...' : 'En cola...';
+            document.getElementById('status-sub').textContent =
+                data.total ? `${data.total} hosts en el rango` : 'Preparando...';
+            setTimeout(poll, 1500);
+
+        } else if (data.status === 'completed') {
+            document.getElementById('status-icon').innerHTML = '<span class="done-icon">&#10003;</span>';
+            document.getElementById('status-icon').style.color = '#4ade80';
+            document.getElementById('status-text').textContent = 'Escaneo completado';
+            document.getElementById('status-sub').textContent =
+                `${data.online} online · ${data.offline} offline de ${data.total} hosts`;
+
+            const bar = document.getElementById('progress-bar');
+            bar.classList.remove('indeterminate');
+            bar.style.width = '100%';
+            bar.style.background = 'linear-gradient(90deg,#22c55e,#4ade80)';
+
+            allResults = data.results;
+            document.getElementById('results-section').style.display = 'block';
+            renderTable();
+
+        } else if (data.status === 'error') {
+            document.getElementById('status-icon').innerHTML = '&#9888;';
+            document.getElementById('status-icon').style.color = '#f87171';
+            document.getElementById('status-text').textContent = 'Error durante el escaneo';
+            document.getElementById('status-sub').textContent = 'Revisa los logs del servidor.';
+            document.getElementById('progress-bar').style.background = '#ef4444';
+        }
+    })
+    .catch(() => setTimeout(poll, 3000));
+}
+
+function filterResults(f, btn) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTable();
+}
+
+function renderTable() {
+    const search = document.getElementById('search-box').value.toLowerCase();
+    let rows = allResults.filter(r => {
+        if (currentFilter === 'online' && !r.online) return false;
+        if (currentFilter === 'offline' && r.online) return false;
+        if (search && !r.ip.includes(search) && !r.hostname.toLowerCase().includes(search)) return false;
+        return true;
+    });
+
+    const tbody = document.getElementById('results-body');
+    tbody.innerHTML = rows.map(r => `
+        <tr>
+            <td class="ip-cell">${r.ip}</td>
+            <td class="hostname-cell">${r.hostname}</td>
+            <td><span class="badge badge-${r.online ? 'online' : 'offline'}">${r.online ? 'Online' : 'Offline'}</span></td>
+            <td class="rt-cell">${r.response_time ? r.response_time + ' ms' : '—'}</td>
+        </tr>
+    `).join('');
+}
+
+poll();
+</script>
+{% endblock %}

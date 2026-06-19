@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Eliminar Escaneo — ScanOW{% endblock %}
+
+{% block content %}
+<div style="max-width:500px; margin:4rem auto;">
+    <div class="card">
+        <div class="card-title" style="color:#f87171;">&#9888; Confirmar Eliminación</div>
+
+        <p style="color:#94a3b8; margin-bottom:1rem; font-size:0.95rem;">
+            ¿Estás seguro de que deseas eliminar este escaneo? Esta acción no se puede deshacer.
+        </p>
+
+        <div style="background:#0f172a; border-radius:8px; padding:1rem; margin-bottom:1.5rem;">
+            <div style="font-family:monospace; color:#38bdf8; font-size:1rem;">{{ session.ip_range }}</div>
+            <div style="font-size:0.82rem; color:#64748b; margin-top:0.3rem;">
+                {{ session.created_at|date:"d/m/Y H:i" }} &middot;
+                {{ session.total_hosts }} hosts &middot;
+                {{ session.online_hosts }} online
+            </div>
+        </div>
+
+        <div style="display:flex; gap:0.75rem;">
+            <form method="post" style="flex:1;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger" style="width:100%; justify-content:center;">
+                    &#128465; Sí, eliminar
+                </button>
+            </form>
+            <a href="{% url 'historial' %}" class="btn btn-ghost" style="flex:1; justify-content:center;">
+                Cancelar
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

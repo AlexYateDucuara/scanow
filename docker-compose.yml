@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    image: scanow:latest
+    restart: unless-stopped
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # ESCANEO DE LA RED LOCAL (LAN): el escaneo por ARP/ICMP solo funciona si el
+    # contenedor comparte la red del host. Para usarlo EN LOCAL sobre Linux,
+    # descomentá lo siguiente (y NO publiques esa instancia en internet):
+    #
+    #   network_mode: host
+    #   cap_add:
+    #     - NET_RAW
+    #     - NET_ADMIN
+    #
+    # Con network_mode: host se ignora 'ports'; la app queda en el :8000 del host.
+    # En un servidor público en cloud, el escaneo solo verá la red del datacenter.
+    # ─────────────────────────────────────────────────────────────────────────
+
+volumes:
+  pgdata:

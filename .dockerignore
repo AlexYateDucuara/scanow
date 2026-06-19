@@ -1,0 +1,27 @@
+# Control de versiones
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Base de datos local y estáticos generados
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+media/
+
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+
+# Docs / editores
+*.md
+.vscode/
+.idea/
+.claude/
